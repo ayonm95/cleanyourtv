@@ -1412,30 +1412,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
      * nothing even on Home.
      */
     private boolean handleSettingsKey(KeyEvent event) {
-        int code = event.getKeyCode();
-        boolean isSettings = code == KeyEvent.KEYCODE_SETTINGS
-                || code == 83 /* KEYCODE_NOTIFICATION / Google TV Quick Settings */
-                || code == KeyEvent.KEYCODE_MENU
-                || code == 177 /* KEYCODE_QUICK_SETTINGS */
-                || code == KeyEvent.KEYCODE_HELP;
-        if (!isSettings) {
-            for (int c : settingsKeycodes) {
-                if (code == c) {
-                    isSettings = true;
-                    break;
-                }
-            }
-        }
-        if (isSettings) {
+        for (int code : settingsKeycodes) {
+            if (event.getKeyCode() != code) continue;
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
-                Intent sonySettings = new Intent();
-                sonySettings.setComponent(new ComponentName("com.sony.dtv.smartui", "com.sony.dtv.smartui.settings.SmartSettingsActivity"));
-                try {
-                    if (getPackageManager().resolveActivity(sonySettings, 0) != null) {
-                        open(sonySettings);
-                        return true;
-                    }
-                } catch (Exception ignored) { }
                 Intent settings = settingsKeyPanel ? new Intent(this, QuickSettingsActivity.class)
                         : systemIntent(Settings.ACTION_SETTINGS);
                 // settings_key_clear_task, as in HomeKeyService: Back from Settings goes Home, not to a vendor page.

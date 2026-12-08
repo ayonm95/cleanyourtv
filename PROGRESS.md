@@ -12,6 +12,9 @@ Custom native Android TV launcher (`com.gathin.tvhome`) deployed on Sony Bravia 
 ---
 
 ## Completed Features & Tasks
+- [x] **Restore Default Sony BRAVIA Settings Button Behavior**:
+  - Removed custom Settings key interception (`176`, `82`, `83`, `177`, `259`, `SmartSettingsActivity`) from `MainActivity.handleSettingsKey`, `HomeKeyService.isSettingsKey`, and `examples/sony-bravia-vu3/config.json` (`settings_key_keycodes: []`).
+  - Pressing the remote's Settings / Quick Settings button now passes straight through to Sony BRAVIA's native OS handler (Audio, Picture, Eco Mode, etc.) without modification.
 - [x] **Dynamic Looping Video Wallpaper (`WallpaperPlayer.java`)**:
   - Extended `WallpaperPlayer` with hardware-accelerated `TextureView` + `MediaPlayer` looping playback for `wallpaper.mp4` (`/sdcard/Android/data/com.gathin.tvhome/files/wallpaper.mp4`), layered cleanly above the instant-load `wallpaper.jpg` frame-0 fallback so Home opens with zero black flash.
   - Configured muted audio (`setVolume(0f, 0f)`), `VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING` + center-crop transform matrix, automatic `pause()` on `stop()` (zero decoder overhead while gaming/streaming), and clean `release()` on memory pressure or close.
