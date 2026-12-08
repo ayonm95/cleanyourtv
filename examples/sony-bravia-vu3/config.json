@@ -93,9 +93,9 @@
     "83:settings",
     "177:settings",
     "KEYCODE_HELP:settings",
-    "170:inputs",
-    "178:inputs",
-    "KEYCODE_TV:inputs",
-    "KEYCODE_TV_INPUT:inputs"
+    "170:input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004",
+    "178:input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004",
+    "KEYCODE_TV:input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004",
+    "KEYCODE_TV_INPUT:input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004"
   ]
 }

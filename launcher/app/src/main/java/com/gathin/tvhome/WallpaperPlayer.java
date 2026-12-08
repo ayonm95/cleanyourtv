@@ -5,11 +5,16 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
+import android.media.MediaPlayer;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.Surface;
+import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -52,6 +57,12 @@ final class WallpaperPlayer {
     private boolean closed;
     private boolean loading;
     private String displayed = "";
+    private final File videoFile;
+    private TextureView videoView;
+    private View videoDim;
+    private MediaPlayer mediaPlayer;
+    private Surface videoSurface;
+    private boolean videoPrepared;
     /** wallpaper_captions: the shown picture's name from wallpapers/captions.txt; null when off or there are none. */
     private final TextView caption;
     private final Map<String, String> names;
@@ -96,6 +107,13 @@ final class WallpaperPlayer {
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             showFirst();
         }
+        File extDir = context.getExternalFilesDir(null);
+        File candidateVideo = extDir != null ? new File(extDir, "wallpaper.mp4") : null;
+        videoFile = (config.wallpaperEnabled && candidateVideo != null && candidateVideo.isFile() && candidateVideo.length() > 0)
+                ? candidateVideo : null;
+        if (videoFile != null) {
+            setupVideoWallpaper(context);
+        }
     }
 
     /**
@@ -131,14 +149,31 @@ final class WallpaperPlayer {
     void start() {
         active = true;
         update();
+        if (videoFile != null) {
+            if (mediaPlayer == null && videoView != null && videoView.isAvailable()) {
+                openMediaPlayer(videoView.getSurfaceTexture());
+            } else if (mediaPlayer != null && videoPrepared && !mediaPlayer.isPlaying()) {
+                try {
+                    mediaPlayer.start();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+        }
     }
 
     void stop() {
         active = false;
+        if (mediaPlayer != null && videoPrepared) {
+            try {
+                if (mediaPlayer.isPlaying()) mediaPlayer.pause();
+            } catch (IllegalStateException ignored) {
+            }
+        }
     }
 
     /** Drops the wallpaper texture when Home is hidden and Android asks the process to free memory. */
     void releaseForMemoryPressure() {
+        releaseVideo();
         if (current == null) return;
         image.setImageDrawable(null);
         // The renderer may still have a queued frame that references this hardware bitmap. Drop our references and
@@ -162,7 +197,119 @@ final class WallpaperPlayer {
     void close() {
         active = false;
         closed = true;
+        releaseVideo();
         decoder.shutdownNow();
+    }
+
+    private void setupVideoWallpaper(Context context) {
+        videoView = new TextureView(context);
+        videoView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        videoView.setAlpha(0f);
+        int insertIndex = root.indexOfChild(image) >= 0 ? root.indexOfChild(image) + 1 : 0;
+        root.addView(videoView, insertIndex, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        if (dimColor != 0) {
+            videoDim = new View(context);
+            videoDim.setBackgroundColor(dimColor);
+            videoDim.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            root.addView(videoDim, insertIndex + 1, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        videoView.setSurfaceTextureListener(new TextureView.SurfaceTextureListener() {
+            @Override
+            public void onSurfaceTextureAvailable(SurfaceTexture surface, int w, int h) {
+                if (!closed && active) openMediaPlayer(surface);
+            }
+
+            @Override
+            public void onSurfaceTextureSizeChanged(SurfaceTexture surface, int w, int h) {
+                if (mediaPlayer != null && videoPrepared) {
+                    applyCenterCrop(mediaPlayer.getVideoWidth(), mediaPlayer.getVideoHeight());
+                }
+            }
+
+            @Override
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
+                releaseVideo();
+                return true;
+            }
+
+            @Override
+            public void onSurfaceTextureUpdated(SurfaceTexture surface) { }
+        });
+    }
+
+    private void openMediaPlayer(SurfaceTexture surfaceTexture) {
+        if (videoFile == null || surfaceTexture == null || closed) return;
+        releaseVideo();
+        try {
+            videoSurface = new Surface(surfaceTexture);
+            MediaPlayer mp = new MediaPlayer();
+            mp.setDataSource(videoFile.getAbsolutePath());
+            mp.setSurface(videoSurface);
+            mp.setLooping(true);
+            mp.setVolume(0f, 0f);
+            mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING);
+            mp.setOnPreparedListener(player -> {
+                if (closed || mediaPlayer != player) return;
+                videoPrepared = true;
+                applyCenterCrop(player.getVideoWidth(), player.getVideoHeight());
+                if (videoView != null && videoView.getAlpha() == 0f) {
+                    videoView.animate().alpha(1f).setDuration(250).start();
+                }
+                if (active) player.start();
+            });
+            mp.setOnErrorListener((player, what, extra) -> {
+                Log.w("TvHome.Wallpaper", "Video wallpaper error: " + what + "/" + extra);
+                releaseVideo();
+                return true;
+            });
+            mediaPlayer = mp;
+            mp.prepareAsync();
+        } catch (Exception e) {
+            Log.w("TvHome.Wallpaper", "Failed to start video wallpaper", e);
+            releaseVideo();
+        }
+    }
+
+    private void applyCenterCrop(int videoWidth, int videoHeight) {
+        if (videoView == null || videoWidth <= 0 || videoHeight <= 0) return;
+        int viewW = videoView.getWidth() > 0 ? videoView.getWidth() : width;
+        int viewH = videoView.getHeight() > 0 ? videoView.getHeight() : height;
+        if (viewW <= 0 || viewH <= 0) return;
+        float scaleX = 1f, scaleY = 1f;
+        float videoRatio = (float) videoWidth / videoHeight;
+        float viewRatio = (float) viewW / viewH;
+        if (videoRatio > viewRatio) {
+            scaleX = videoRatio / viewRatio;
+        } else {
+            scaleY = viewRatio / videoRatio;
+        }
+        Matrix matrix = new Matrix();
+        matrix.setScale(scaleX, scaleY, viewW / 2f, viewH / 2f);
+        videoView.setTransform(matrix);
+    }
+
+    private void releaseVideo() {
+        videoPrepared = false;
+        if (mediaPlayer != null) {
+            try {
+                mediaPlayer.reset();
+            } catch (Exception ignored) {
+            }
+            try {
+                mediaPlayer.release();
+            } catch (Exception ignored) {
+            }
+            mediaPlayer = null;
+        }
+        if (videoSurface != null) {
+            videoSurface.release();
+            videoSurface = null;
+        }
+        if (videoView != null) {
+            videoView.setAlpha(0f);
+        }
     }
 
     void update() {

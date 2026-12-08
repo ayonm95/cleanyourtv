@@ -12,6 +12,12 @@ Custom native Android TV launcher (`com.gathin.tvhome`) deployed on Sony Bravia 
 ---
 
 ## Completed Features & Tasks
+- [x] **Dynamic Looping Video Wallpaper (`WallpaperPlayer.java`)**:
+  - Extended `WallpaperPlayer` with hardware-accelerated `TextureView` + `MediaPlayer` looping playback for `wallpaper.mp4` (`/sdcard/Android/data/com.gathin.tvhome/files/wallpaper.mp4`), layered cleanly above the instant-load `wallpaper.jpg` frame-0 fallback so Home opens with zero black flash.
+  - Configured muted audio (`setVolume(0f, 0f)`), `VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING` + center-crop transform matrix, automatic `pause()` on `stop()` (zero decoder overhead while gaming/streaming), and clean `release()` on memory pressure or close.
+  - Transcoded the 4K60 Harry Potter flying owl video (`5a2d608f-a3c7-457c-bd17-8cdc292017d7.mp4`) to an optimized 1080p30 H.264 High@L4.1 `+faststart` silent MP4 (`10 MB`) with frame-0 `wallpaper.jpg` (`112 KB`) and pushed to the Sony BRAVIA TV (`192.168.1.4:5555`).
+- [x] **Direct HDMI 3 Shortcut on Remote TV / Input Button**:
+  - Updated `MainActivity.dispatchKeyEvent`, `HomeKeyService.onKeyEvent`, and `examples/sony-bravia-vu3/config.json` (`app_keys`) so `KEYCODE_TV` (`170`), `KEYCODE_TV_INPUT` (`178`), and `KEYCODE_BUTTON_10` (`197`) directly switch to `input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004` (PlayStation 5) without opening the Inputs chooser popup.
 - [x] **Revert UI to Original CleanYourTV Interface**:
   - Removed custom injected `ps5Panel` from `activity_main.xml` and `MainActivity.java`, restoring the unhindered clean top shelf hero header (`heroName`, `heroSub`, `heroDots`).
   - Restored squircle card background (`#FF1C1C1E`, 16dp corner radius) in `tile_bg.xml` and restored memory-efficient banner card drawing in `AppAdapter.java`.
@@ -62,6 +68,9 @@ Custom native Android TV launcher (`com.gathin.tvhome`) deployed on Sony Bravia 
 ---
 
 ## Verified Scenarios
+- [x] Verified dynamic Harry Potter owl looping video wallpaper on live Sony BRAVIA TV (`docs/screen_hp_dynamic.png`).
+- [x] Verified `KEYCODE_TV` (`170`) over ADB switches directly to `com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004` (`mainSessionToken` active).
+- [x] Verified `./gradlew test assembleRelease` passes all 69 tasks (`BUILD SUCCESSFUL in 22s`).
 - [x] Verified native release APK compilation (`assembleRelease`): `BUILD SUCCESSFUL in 19s`.
 - [x] Verified live deployment via wireless ADB to Sony Bravia TV at `192.168.1.3:5555`.
 - [x] Verified live screen state via hardware screencap (`docs/screen_restored_clean.png`):

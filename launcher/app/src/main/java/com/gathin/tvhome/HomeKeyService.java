@@ -291,6 +291,8 @@ public class HomeKeyService extends AccessibilityService {
                 tap = "com.amazon.amazonvideo.livingroom";
             } else if (code == KeyEvent.KEYCODE_BUTTON_15 || scan == 653 || scan == 491) {
                 tap = "in.startv.hotstar";
+            } else if (code == KeyEvent.KEYCODE_TV || code == KeyEvent.KEYCODE_TV_INPUT || code == KeyEvent.KEYCODE_BUTTON_10) {
+                tap = "input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004";
             }
         }
         if ((!settingsKey || (tap != null && !isSettingsScancode(event))) && RemoteKeys.handle(this, event, tap, hold)) {

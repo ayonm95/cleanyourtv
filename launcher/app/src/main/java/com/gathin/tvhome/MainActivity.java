@@ -1484,7 +1484,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 } else if (code == KeyEvent.KEYCODE_ALL_APPS || code == 171) {
                     target = "library";
                 } else if (code == KeyEvent.KEYCODE_TV || code == KeyEvent.KEYCODE_TV_INPUT || code == KeyEvent.KEYCODE_BUTTON_10) {
-                    target = "inputs";
+                    target = "input:com.realtek.tv.passthrough/.hdmiinput.HDMITvInputService/HDMI300004";
                 }
             }
             if (target != null) {
